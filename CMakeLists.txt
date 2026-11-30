@@ -63,10 +63,41 @@ target_include_directories(File_Encryption_Program
 
 
 # ============================================================
+# Random Input Generator
+# ============================================================
+
+add_executable(RG
+
+	test_generator/random_byte_generator.cpp
+)
+
+# ============================================================
 # Test Program
 # ============================================================
 
-add_executable(Test_Program
+add_executable(DES_testor
+	# main
+	test_generator/des_test.cpp
+	
+	# DES
+    	src/cryptologic/DES/DES.cpp
+	src/cryptologic/DES/Triple_DES.cpp
+	src/cryptologic/DES/feistel.cpp
+ 
+     	# Operation Modes
+       	src/cryptologic/mode/mode.cpp
 
-	test_generator/test.cpp
+      	src/cryptologic/mode/op_mode/ECB.cpp
+    	src/cryptologic/mode/op_mode/CTR.cpp
+    	src/cryptologic/mode/op_mode/CBC.cpp
+	src/cryptologic/mode/op_mode/CFB.cpp
+	src/cryptologic/mode/op_mode/OFB.cpp
+)
+
+
+target_compile_options(DES_testor PRIVATE -O0 -g)
+
+target_include_directories(DES_testor
+    PRIVATE
+        ${PROJECT_SOURCE_DIR}/include
 )

@@ -73,7 +73,8 @@ File_Encryption_Program/
 │   └── interface/
 │       └── menu.cpp
 └── test_generator/
-    └── test.cpp
+    ├── des_test.cpp                # DES test-vector testor    
+    └── random_byte_generator.cpp   # 랜덤 input 생성기
 
 ```
 

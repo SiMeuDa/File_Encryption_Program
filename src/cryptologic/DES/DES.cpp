@@ -87,8 +87,9 @@ void DES::chg_key(const block key)
 uint64_t DES::load64(block input)
 {
 	uint64_t result = 0;
+
 	for(int i = 0; i < 8; i++)
-		result |= static_cast<uint64_t>(input[i]) << (8 * i);
+		result |= static_cast<uint64_t>(input[i]) << (8 * (7 - i));
 
 	return result;
 }
@@ -96,7 +97,7 @@ uint64_t DES::load64(block input)
 void DES::store64(uint64_t input, block output)
 {
 	for(int i = 0; i < 8; i++)
-		output[i] = (input >> (8 * i)) & 0xFF;
+		output[i] = (input >> 8 * i) & 0xFF;
 }
 
 uint32_t DES::LCS28(uint32_t value, size_t count)

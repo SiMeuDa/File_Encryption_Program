@@ -39,6 +39,17 @@ auto block<INT, std::enable_if_t<is_allowed_type_v<INT>>>::create(INT* input) ->
 	return block(rawptr, size * t_size);
 }
 
+
+//uint8_t size
+template <typename INT>
+auto block<INT, std::enable_if_t<is_allowed_type_v<INT>>>::create(std::size_t size) -> std::optional<block> {
+	uint8_t* rawptr = new(std::nothrow) uint8_t[size]();
+	if(rawptr == nullptr)
+		return std::nullopt;
+
+	return block(rawptr, size);
+}
+
 //private constructor
 template <typename INT>
 block<INT, std::enable_if_t<is_allowed_type_v<INT>>>::block(uint8_t* input_ptr, std::size_t size)
@@ -114,6 +125,71 @@ size_t block<INT, std::enable_if_t<is_allowed_type_v<INT>>>::size(void) const no
 template <typename INT>
 uint8_t* block<INT, std::enable_if_t<is_allowed_type_v<INT>>>::data(void) noexcept { return m_data; }
 
+
+
+template <typename INT>
+block block<INT, std::enable_if_t<is_allowed_type_v<INT>>>::operator+(INT value) { return create(block<INT>::load(this) + value); }
+
+template <typename INT>
+block block<INT, std::enable_if_t<is_allowed_type_v<INT>>>::operator-(INT value) { return create(block<INT>::load(this) - value); }
+
+//function same type object
+template <typename INT>
+block block<INT, std::enable_if_t<is_allowed_type_v<INT>>>::operator+(const block& other)
+{ return create(block<INT>::load(this) + block<INT>::load(other)); }
+
+template <typename INT>
+block block<INT, std::enable_if_t<is_allowed_type_v<INT>>>::operator-(const block& other) 
+{ return create(block<INT>::load(this) - block<INT>::load(other)); }
+
+
+template <typename INT>
+block block<INT, std::enable_if_t<is_allowed_type_v<INT>>>::operator++(int)
+{ return create(++block<INT>::load(this)); }
+
+template <typename INT>
+block& block<INT, std::enable_if_t<is_allowed_type_v<INT>>>::operator++(void){
+	if(m_data[m_size - 1] != 0xFF){
+		++m_data[m_size - 1];
+	}else{
+		for(size_t i = 0; i < m_size; i++){
+			if(m_data[m_size - 1 - i] != 0xFF){
+				++m_data[m_size - 1 - i];
+				break;
+			}
+			else{
+				m_data[m_size - 1 - i] = 0;
+			}
+		}
+	}
+	return *this;
+}
+
+template <typename INT>
+uint8_t& block<INT, std::enable_if_t<is_allowed_type_v<INT>>>::operator[](size_t index){ return m_data[(index<m_size)?index:m_size]; }
+
+template <typename INT>
+const uint8_t block<INT, std::enable_if_t<is_allowed_type_v<INT>>>::operator[](size_t index) const{ return m_data[(index<m_size)?index:m_size]; }
+
+template <typename INT>
+block block<INT, std::enable_if_t<is_allowed_type_v<INT>>>::operator^(const block& other)
+{
+	size_t max = (m_size > other.m_size) ? m_size : other.m_size;
+	size_t min = (m_size > other.m_size) ? ohter.m_size : m_size;
+	block<INT> result = create(max);
+	
+	for(size_t i = 0; i < max; i++)
+	{
+		if(max == m_size)
+		else
+	}
+
+	return result;
+}
+	block operator^(INT);
+	block operator&(INT);
+	block operator!(INT);
+	block operator|(INT);
 
 //must be located on BOINTTOM
 template class block<uint8_t>;

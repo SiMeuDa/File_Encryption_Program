@@ -23,6 +23,7 @@ private:
 
 	block(INT);
 	block(INT*);
+	std::optional<block> create(std::size_t);
 
 	//secure buffer value erase with delete m_data
 	void erase(void);
@@ -46,7 +47,7 @@ public:
 	block operator+(INT);
 	block operator-(INT);
 	block operator+(const block&);
-	block opeartor-(const block&);
+	block operator-(const block&);
 
 	//increment operator
 	block operator++(int);

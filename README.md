@@ -1,6 +1,6 @@
 ## 🛡️ File_Encryption_Program
 
-![C++](https://img.shields.io/badge/C%2B%2B-17%2F20-blue.svg) ![Security](https://img.shields.io/badge/Security-Cryptography-red.svg) ![Platform](https://img.shields.io/badge/Platform-Linux%20%2F%20Windows-lightgrey.svg)![Version](https://img.shields.io/badge/version-1.1.2-blue.svg)
+![C++](https://img.shields.io/badge/C%2B%2B-17%2F20-blue.svg) ![Security](https://img.shields.io/badge/Security-Cryptography-red.svg) ![Platform](https://img.shields.io/badge/Platform-Linux%20%2F%20Windows-lightgrey.svg)![Version](https://img.shields.io/badge/version-1.2.0-blue.svg)
 
 
 **File_Encryption_Program**은 C++을 사용하여 고성능 암호화 및 복호화 기능을 제공하는 시스템 프로그래밍 프로젝트입니다. 블록 암호 알고리즘(3DES)을 직접 구현하였으며, 멀티스레딩를 적용했습니다.
@@ -38,10 +38,9 @@ File_Encryption_Program/
 │   │   │   ├── DES.h               # DES 메인 구조 (IP, Key Scheduling, FP, etc...)
 │   │   │   ├── Triple_DES.h        # 3DES 구조 (DES 객체)
 │   │   │   └── feistel.h           # feistel 구조
-│   │   ├── HASH/
+│   │   ├── hash/
 │   │   │   ├── hash.h              # hash 함수 구조
-│   │   │   └── HES/
-│   │   │       └── HES.h           # DES 기반 hash 함수
+│   │   │   └── DESH.h              # DES 기반 hash 함수
 │   │   └── mode/
 │   │       └── mode.h              # 블럭 암호 Operation Mode Base
 │   │          └── op_mode/
@@ -59,9 +58,9 @@ File_Encryption_Program/
 │   │   │   ├── DES.cpp
 │   │   │   ├── Triple_DES.cpp
 │   │   │   └── feistel.cpp
-│   │   ├── HASH/
-│   │   │   └── HES/
-│   │   │       └── HES.cpp
+│   │   ├── hash/
+│   │   │   ├── hash.cpp  
+│   │   │   └── DESH.cpp
 │   │   └── mode/
 │   │       └── mode.cpp              
 │   │          └── op_mode/

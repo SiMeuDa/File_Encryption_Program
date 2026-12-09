@@ -7,10 +7,21 @@
 #include <cstring>
 #include <stdexcept>
 
-CFB::CFB(crypto::crypto_logic cl, block key) : mode(cl, key), isFirst(true), IV(nullptr), init_IV(nullptr){}
+CFB::CFB(crypto::crypto_logic cl, block key) : mode(cl, key), isFirst(true), IV(nullptr), init_IV(nullptr)
+{
+	IV = new uint8_t[block_len];
+	init_IV = new(std::nothrow) uint8_t[block_len];
+	if(init_IV == nullptr)
+	{
+		delete[] IV;
+		IV = nullptr;
+
+		throw std::bad_alloc();
+	}
+}
 
 CFB::~CFB()
-{
+{ 
 	if(IV != nullptr)
 	{
 		delete[] IV;
@@ -27,144 +38,107 @@ CFB::~CFB()
 //initialize IV
 void CFB::set_IV(void)
 { 
-	IV = random(); 
-	init_IV = new(std::nothrow) uint8_t[block_len];
-	if(init_IV == nullptr)
-	{
-		delete[] IV;
-		IV = nullptr;
-	}
+	std::vector<uint8_t> temp;
+	
+	random(temp); 
+	
+	std::memcpy(IV, temp.data(), block_len);
+	std::memcpy(init_IV, temp.data(), block_len);	
 }
 
 
 void CFB::encrypt_mode(
-	const block msg, size_t input_size,
-       	block& output, size_t& output_size, 
+	std::vector<uint8_t> input,
+	std::vector<uint8_t>& output,
 	bool eof
 ){
-	if(msg == nullptr || output == nullptr ||	
-		input_size == 0 || block_len == 0)
+	if(input.empty())
 		return;
-
-	output_size = input_size;
 
 	//set IV
 	if(isFirst)
-	{
 		set_IV();
 
-		std::memcpy(init_IV, IV, block_len);
+	std::size_t in_size = input.size();
+	if((output.size() != in_size) && isFirst)
+		output.resize(in_size + 1);
+	else if(output.size() != in_size)
+		output.resize(in_size);
 
-		output_size += block_len;
-		
-		//set output memory space
-		delete[] output;
-
-		output = new(std::nothrow) uint8_t[output_size];
-		if(output == nullptr)
-		{
-			delete[] IV;
-			IV = nullptr;
-
-			delete[] init_IV;
-			init_IV = nullptr;
-
-			throw std::bad_alloc();
-		}
-	}
-
+	uint8_t* raw_input = input.data(),* raw_output = output.data();
+	
 	//do encryption
-	for(size_t i = 0; i < input_size; i += block_len)
+	for(size_t i = 0; i < in_size; i += block_len)
 	{
-		crypto_ptr->cipher(IV, output + i);
+		crypto_ptr->cipher(IV, raw_output + i);
 		
-		size_t real_size = (input_size - i > block_len)? block_len : input_size - i;
+		size_t real_size = (in_size - i > block_len)? block_len : in_size - i;
 
 		for(size_t j = 0; j < real_size; j++)
-			output[i + j] ^= msg[i + j];
+			raw_output[i + j] ^= raw_input[i + j];
 
-		std::memcpy(IV, output + i, real_size);
+		std::memcpy(IV, raw_output + i, real_size);
 	}
 
 	//set IV in front of output
 	if(isFirst)
 	{
-		std::memmove(output + block_len, output, input_size);
-		std::memcpy(output, init_IV, block_len);
-
-		delete[] init_IV;
-		init_IV = nullptr;
+		output.insert(output.begin(), init_IV, init_IV + block_len);
 
 		isFirst = false;
 	}
 
 	if(eof)
 	{
-		delete[] IV;
-		IV = nullptr;
-
 		isFirst = true;
 	}
 }
 
 void CFB::decrypt_mode(
-	const block msg, size_t input_size,
-       	block& output, size_t& output_size, 
+	std::vector<uint8_t> input,
+	std::vector<uint8_t>& output,
 	bool eof
 ){
 
-	if(input_size == 0 || block_len == 0 || 
-	(input_size <= block_len && isFirst) ||
-	(input_size % block_len))
-		return;
+	std::size_t in_size = input.size();
 
-	output_size = input_size;
+	if(in_size == 0 || (in_size <= block_len && isFirst))
+		return;
 
 	//set initialize vector
 	if(isFirst)
 	{
 		set_IV();
 		
-		std::memcpy(IV, msg, block_len);
+		std::memcpy(IV, input.data(), block_len);
 		
-		output_size -= block_len;
+		input.erase(input.begin(), input.begin() + block_len);		
 
-		std::memmove(msg, msg + block_len, output_size);
-
-		isFirst = false;
-		
-		//set output memory space
-		delete[] output;
-
-		output = new(std::nothrow) uint8_t[output_size];
-		if(output == nullptr)
-		{
-			delete[] IV;
-			IV = nullptr;
-
-			throw std::bad_alloc();
-		}
+		in_size -= block_len;
 	}
+
+	if(output.size() != in_size)
+		output.resize(in_size);
+
+	uint8_t* raw_input = input.data(),
+		* raw_output = output.data();
 	
 	//do decryption
-	for(size_t i = 0; i < output_size; i += block_len)
+	for(size_t i = 0; i < in_size; i += block_len)
 	{
-		crypto_ptr->cipher(IV, output + i);
+		crypto_ptr->cipher(IV, raw_output + i);
 		
-		size_t real_size = (input_size - i > block_len)? block_len : input_size - i;
+		size_t real_size = (in_size - i > block_len)? block_len : in_size - i;
 
 		for(size_t j = 0; j < real_size; j++)
-			output[i + j] ^= msg[i + j];
+			raw_output[i + j] ^= raw_input[i + j];
 
-		std::memcpy(IV, msg + i, real_size);
+		std::memcpy(IV, raw_input + i, real_size);
 	}
+
 
 	if(eof)
 	{
-		delete[] init_IV;
-		init_IV = nullptr;
-		delete[] IV;
-		IV = nullptr;
 
 		isFirst = true;
 	}

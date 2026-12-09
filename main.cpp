@@ -12,8 +12,8 @@
 #include "cryptologic/mode/op_mode/ECB.h"
 #include "cryptologic/mode/op_mode/OFB.h"
 //hash
-#include "cryptologic/HASH/HASH.h"
-#include "cryptologic/HASH/HES/HES.h"
+#include "cryptologic/hash/hash.h"
+#include "cryptologic/hash/DESH.h"
 //muti-threading queue
 //#include "interface/thread_queue.h"
 #include <thread>
@@ -41,14 +41,14 @@ using ck = std::chrono::steady_clock;
 namespace fs = std::filesystem;
 
 bool setPath(fs::path& p);
-bool do_stream(fs::path, std::function<void(const block, size_t, block&, size_t&, bool)>);
+bool do_stream(fs::path, std::function<void(std::vector<uint8_t>, std::vector<uint8_t>&, bool)>);
 
 int main(void)
 {
 	fs::path p;
 	menu m;
 	int choice = 0;
-	block key = nullptr;
+	std::vector<uint8_t> key(0, 0);
 	bool isSetFile = false, isEncryption = true;
 	mode* op_mode = nullptr;
 	crypto::crypto_logic cLog = crypto::crypto_logic::END;
@@ -101,11 +101,6 @@ int main(void)
 
 			}catch(std::exception& e){
 				m.MESSAGE(e.what(), -1);
-				if(key != nullptr)
-				{
-					delete[] key;
-					key = nullptr;
-				}
 				continue;
 			}
 
@@ -114,28 +109,24 @@ int main(void)
 			try{
 				if(choice == 1){
 					//ECB
-					op_mode = new ECB(cLog, key);
+					op_mode = new ECB(cLog, key.data());
 				}else if(choice == 2){
 					//CBC
-					op_mode = new CBC(cLog, key);
+					op_mode = new CBC(cLog, key.data());
 				}else if(choice == 3){
 					//CFB
-					op_mode = new CFB(cLog, key);
+					op_mode = new CFB(cLog, key.data());
 				}else if(choice == 4){
 					//OFB
-					op_mode = new OFB(cLog, key);
+					op_mode = new OFB(cLog, key.data());
 				}else if(choice == 5){
 					//CTR
-					op_mode = new CTR(cLog, key);
+					op_mode = new CTR(cLog, key.data());
 				}else if(choice == 9){
 					m.MESSAGE("Go Back to Main Menu...", 1);
-					delete[] key;
-					key = nullptr;
 					continue;
 				}else{
 					m.MESSAGE("Invalid input", -1);
-					delete[] key;
-					key = nullptr;
 					continue;
 				}
 			}catch(std::exception& e){
@@ -145,18 +136,16 @@ int main(void)
 			start = std::chrono::high_resolution_clock::now();
 			if(isEncryption)
 			{
-				do_stream(p, [op_mode](const block msg, size_t input_size, block& output, size_t& output_size, bool eof) 
-				{ op_mode->encrypt_mode(msg, input_size, output, output_size, eof);});
+				do_stream(p, [op_mode](std::vector<uint8_t> input, std::vector<uint8_t>& output, bool eof) 
+				{ op_mode->encrypt_mode(input, output, eof);});
 			}
 			else
 			{
-				do_stream(p, [op_mode](const block msg, size_t input_size, block& output, size_t& output_size, bool eof)
-				{ op_mode->decrypt_mode(msg, input_size, output, output_size, eof);});
+				do_stream(p, [op_mode](std::vector<uint8_t> input, std::vector<uint8_t>& output, bool eof)
+				{ op_mode->decrypt_mode(input, output, eof);});
 			}
 
 			delete op_mode;
-			delete[] key;
-			key = nullptr;
 
 			end = std::chrono::high_resolution_clock::now();
 
@@ -237,7 +226,7 @@ bool setPath(fs::path& p)
 	return true;
 }
 
-bool do_stream(fs::path p, std::function<void(const block, size_t, block&, size_t&, bool)> run)
+bool do_stream(fs::path p, std::function<void(std::vector<uint8_t>, std::vector<uint8_t>&, bool)> run)
 {
 	//file io
 	std::ofstream fout;
@@ -251,37 +240,20 @@ bool do_stream(fs::path p, std::function<void(const block, size_t, block&, size_
 	ck::duration crypto_duration = ck::duration::zero();
 
 	//1024 * 1024 byte = 1024 KB = 1 MB
-	block rd_buffer = new uint8_t[buffer_size]();
-	block wt_buffer = new(std::nothrow) uint8_t[buffer_size]();
-	if(wt_buffer == nullptr)
-	{
-		delete[] rd_buffer;
-		return false;
-	}
+	std::vector<uint8_t> rd_buffer(buffer_size);
+	std::vector<uint8_t> wt_buffer;
 
 	//make temp and rename
 	fs::path temp_path = p;
 	temp_path += ".tmp";
 
 	fout.open(temp_path, std::ios::binary);
-	if(fout.fail()){
-		delete[] rd_buffer;
-		rd_buffer = nullptr;
-
-		delete[] wt_buffer;
-		wt_buffer = nullptr;
+	if(fout.fail())
 		return false;
-	}
 
 	fin.open(p, std::ios::binary);
 	if(fin.fail())
 	{
-		delete[] rd_buffer;
-		rd_buffer = nullptr;
-
-		delete[] wt_buffer;
-		wt_buffer = nullptr;
-
 		fout.close();
 		return false;
 	}
@@ -290,12 +262,6 @@ bool do_stream(fs::path p, std::function<void(const block, size_t, block&, size_
 		file_size = fs::file_size(p);
 	}catch(fs::filesystem_error& e){
 		m.MESSAGE(e.what(), -1);
-		
-		delete[] rd_buffer;
-		rd_buffer = nullptr;
-
-		delete[] wt_buffer;
-		wt_buffer = nullptr;
 		
 		fin.close();
 		fout.close();
@@ -307,29 +273,30 @@ bool do_stream(fs::path p, std::function<void(const block, size_t, block&, size_
 	
 	while(true)
 	{
-		fin.read(reinterpret_cast<char*>(rd_buffer), buffer_size);
+		fin.read(reinterpret_cast<char*>(rd_buffer.data()), buffer_size);
 		//if use size_t, it can cause overflow
 		std::streamsize raw_size = fin.gcount();
 		eof = fin.eof();
+		if(raw_size != rd_buffer.size())
+			rd_buffer.resize(raw_size);
 
 		count += raw_size;
 
-		m.loading(file_size, count);
 
-		size_t input_size = static_cast<size_t>(raw_size);
-		size_t output_size = 0;
 		try{
 			//time checking
 			auto start = ck::now();
 			
 			//do crypto logic (have exception logic)
-			run(rd_buffer, input_size, wt_buffer, output_size, eof);
+			run(rd_buffer, wt_buffer, eof);
 			
+			m.loading(file_size, count);
+
 			//time checking
 			crypto_duration += ck::now() - start;
 	
 			//file write
-			fout.write(reinterpret_cast<char*>(wt_buffer), output_size);
+			fout.write(reinterpret_cast<char*>(wt_buffer.data()), wt_buffer.size());
 		}catch(std::exception& e)
 		{
 			//close file
@@ -349,8 +316,6 @@ bool do_stream(fs::path p, std::function<void(const block, size_t, block&, size_
 	fout.close();
 	fin.close();
 
-	delete[] wt_buffer;
-	delete[] rd_buffer;
 
 	fs::rename(temp_path, p);
 

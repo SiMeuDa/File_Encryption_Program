@@ -7,7 +7,19 @@
 #include <cstring>
 #include <stdexcept>
 
-OFB::OFB(crypto::crypto_logic cl, block key) : mode(cl, key), isFirst(true), IV(nullptr), init_IV(nullptr){}
+OFB::OFB(crypto::crypto_logic cl, block key) : mode(cl, key), isFirst(true), IV(nullptr), init_IV(nullptr)
+{
+	IV = new uint8_t[block_len];
+
+	init_IV = new(std::nothrow) uint8_t[block_len];
+	if(init_IV == nullptr)
+	{
+		delete[] IV;
+		IV = nullptr;
+
+		throw std::bad_alloc();
+	}
+}
 
 OFB::~OFB()
 {
@@ -27,145 +39,111 @@ OFB::~OFB()
 //initialize IV
 void OFB::set_IV(void)
 { 
-	IV = random(); 
-	init_IV = new(std::nothrow) uint8_t[block_len];
-	if(init_IV == nullptr)
-	{
-		delete[] IV;
-		IV = nullptr;
-	}
+	std::vector<uint8_t> vec;
+	random(vec); 
+
+	std::memcpy(IV, vec.data(), block_len);
+	std::memcpy(init_IV, IV, block_len);
+
 }
 
 
 void OFB::encrypt_mode(
-	const block msg, size_t input_size,
-       	block& output, size_t& output_size, 
+	std::vector<uint8_t> input,
+	std::vector<uint8_t>& output,
 	bool eof
 ){
-	if(msg == nullptr || output == nullptr ||	
-		input_size == 0 || block_len == 0)
+	if(input.empty())
 		return;
 
-	output_size = input_size;
+	std::size_t in_size = input.size();
 
 	//set IV
 	if(isFirst)
 	{
 		set_IV();
-
-		std::memcpy(init_IV, IV, block_len);
-
-		output_size += block_len;
-		
-		//set output memory space
-		delete[] output;
-
-		output = new(std::nothrow) uint8_t[output_size];
-		if(output == nullptr)
-		{
-			delete[] IV;
-			IV = nullptr;
-
-			delete[] init_IV;
-			init_IV = nullptr;
-
-			throw std::bad_alloc();
-		}
 	}
 
-	//do encryption
-	for(size_t i = 0; i < input_size; i += block_len)
-	{
-		crypto_ptr->cipher(IV, output + i);
-		
-		std::memcpy(IV, output + i, block_len);
+	if((output.size() != in_size) && isFirst)
+		output.resize(in_size + 1);
+	else if(output.size() != in_size)
+		output.resize(in_size);
 
-		size_t real_size = (input_size - i > block_len)? block_len : input_size - i;
+	uint8_t* raw_input = input.data(),
+		* raw_output = output.data();
+
+	//do encryption
+	for(std::size_t i = 0; i < in_size; i += block_len)
+	{
+		crypto_ptr->cipher(IV, raw_output + i);
+		
+		std::memcpy(IV, raw_output + i, block_len);
+
+		size_t real_size = (in_size - i > block_len)? block_len : in_size - i;
 
 		for(size_t j = 0; j < real_size; j++)
-			output[i + j] ^= msg[i + j];
+			raw_output[i + j] ^= raw_input[i + j];
 	}
 
 	//set IV in front of output
 	if(isFirst)
 	{
-		std::memmove(output + block_len, output, input_size);
-		std::memcpy(output, init_IV, block_len);
-
-		delete[] init_IV;
-		init_IV = nullptr;
+		output.insert(output.begin(), init_IV, init_IV + block_len);
 
 		isFirst = false;
 	}
 
 	if(eof)
 	{
-		delete[] IV;
-		IV = nullptr;
 
 		isFirst = true;
 	}
 }
 
 void OFB::decrypt_mode(
-	const block msg, size_t input_size,
-       	block& output, size_t& output_size, 
+	std::vector<uint8_t> input,
+	std::vector<uint8_t>& output,
 	bool eof
 ){
+	std::size_t in_size = input.size();
 
-	if(input_size == 0 || block_len == 0 || 
-	(input_size <= block_len && isFirst) ||
-	(input_size % block_len))
+	if(in_size == 0 || (in_size <= block_len && isFirst) ||
+	(in_size % block_len))
 		return;
-
-	output_size = input_size;
 
 	//set initialize vector
 	if(isFirst)
 	{
-		set_IV();
-		
-		std::memcpy(IV, msg, block_len);
-		
-		output_size -= block_len;
+		std::memcpy(IV, input.data(), block_len);
 
-		std::memmove(msg, msg + block_len, output_size);
-
+		input.erase(input.begin(), input.begin() + block_len);
+		
 		isFirst = false;
 		
-		//set output memory space
-		delete[] output;
-
-		output = new(std::nothrow) uint8_t[output_size];
-		if(output == nullptr)
-		{
-			delete[] IV;
-			IV = nullptr;
-
-			throw std::bad_alloc();
-		}
+		in_size -= block_len;
 	}
-	
-	//do decryption
-	for(size_t i = 0; i < output_size; i += block_len)
-	{
-		crypto_ptr->cipher(IV, output + i);
-		
-		std::memcpy(IV, output + i, block_len);
 
-		size_t real_size = (input_size - i > block_len)? block_len : input_size - i;
+	if(output.size() < in_size)
+		output.resize(in_size);
+	
+	uint8_t* raw_input = input.data(),
+		* raw_output = output.data();
+
+	//do decryption
+	for(std::size_t i = 0; i < in_size; i += block_len)
+	{
+		crypto_ptr->cipher(IV, raw_output + i);
+		
+		std::memcpy(IV, raw_output + i, block_len);
+
+		size_t real_size = (in_size - i > block_len)? block_len : in_size - i;
 
 		for(size_t j = 0; j < real_size; j++)
-			output[i + j] ^= msg[i + j];
+			raw_output[i + j] ^= raw_input[i + j];
 	}
 
 	if(eof)
 	{
-		delete[] init_IV;
-		init_IV = nullptr;
-		delete[] IV;
-		IV = nullptr;
-
 		isFirst = true;
 	}
 }

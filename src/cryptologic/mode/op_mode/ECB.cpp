@@ -7,58 +7,50 @@ ECB::ECB(crypto::crypto_logic cl, block key) : mode(cl, key), isFirst(true){}
 ECB::~ECB() {}
 
 void ECB::encrypt_mode(
-	const block msg, size_t input_size,
-	block& output, size_t& output_size,
+	std::vector<uint8_t> input,
+	std::vector<uint8_t>& output,
        	bool eof
 ){
-	if(output == nullptr)
-		return;
+	if(input.empty())
+		throw std::invalid_argument("invalid vector");
 
-	output_size = input_size;
+	if(eof)
+		mode::padding(input);
 
-	size_t start = 0;
-	
-	//last padded block
-	if(input_size % block_len != 0)
-	{
-		size_t pad_index = input_size - (input_size % block_len);
-			
-		mode::padding(msg + pad_index, input_size - pad_index);
+	std::size_t in_size = input.size();
 
-		output_size += input_size % block_len;
-	}
-	
-	//do cipher
-	for(; start < output_size; start += block_len)
-		crypto_ptr->cipher(msg + start, output + start);
-	
+	if(output.size() != in_size)
+		output.resize(in_size);
+
+	uint8_t* raw_input = input.data(),* raw_output = output.data();
+
+	for(std::size_t i = 0; i < in_size; i+= block_len)
+		crypto_ptr->cipher(raw_input + i, raw_output + i);
+       	
 }
 
 void ECB::decrypt_mode(
-	const block msg, size_t input_size,
-	block& output, size_t& output_size, 
+	std::vector<uint8_t> input,
+	std::vector<uint8_t>& output,
 	bool eof
 ){
-	//ECB must do padding
-	//output should not nullptr
-	if((input_size % block_len != 0) ||
-	(output == nullptr))
-		return;
+	std::size_t in_size = input.size();
+
+	if((in_size % block_len != 0) || in_size == 0)
+		throw std::invalid_argument("invalid vector");
 
 	size_t start = 0;
-	output_size = input_size;
 
-	for(start = 0; start < output_size; start += block_len)
-		crypto_ptr->decipher(msg + start, output + start);
+	if(output.size() != in_size)
+		output.resize(in_size);
+
+	uint8_t* raw_input = input.data(),* raw_output = output.data();
+
+	for(start = 0; start < in_size; start += block_len)
+		crypto_ptr->decipher(raw_input + start, raw_output + start);
+
 
 	if(eof)
-	{
-		size_t remain = block_len;
-
-		mode::unpadding(output + output_size - block_len, remain);
-		//is there any change occur, change value
-		if(remain != block_len)		//update unpadding size
-			output_size -= remain;
-	}
+		mode::unpadding(output);
 
 }

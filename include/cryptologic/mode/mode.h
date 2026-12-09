@@ -12,13 +12,11 @@ protected:
 	size_t block_len;
 	//padding: PKCS#7 Standard
 	//need to free memory
-	block padding(block, size_t);
+	void padding(std::vector<uint8_t>& vec);
 	//need to free memory
-	block unpadding(block, size_t&);
+	void unpadding(std::vector<uint8_t>& vec);
 
-	//return random value
-	//need to free memory
-	block random(void);
+	void random(std::vector<uint8_t>& vec);
 public:
 	mode() { block_len = 0; }
 	//set crypto logic
@@ -26,18 +24,14 @@ public:
 	virtual ~mode() { delete crypto_ptr; }
 
 	virtual void encrypt_mode(
-			const block input, 
-			size_t input_size,
-			block& output, 
-			size_t& output_size,
+			std::vector<uint8_t> input,
+			std::vector<uint8_t>& output,
 			bool eof
 	) = 0;
 
 	virtual void decrypt_mode(
-			const block input, 
-			size_t input_size,
-			block& ouptut, 
-			size_t& output_size,
+			std::vector<uint8_t> input,
+			std::vector<uint8_t>& output,
 			bool eof
 	) = 0;
 

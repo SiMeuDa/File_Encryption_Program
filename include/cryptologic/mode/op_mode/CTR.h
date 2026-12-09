@@ -2,6 +2,8 @@
 #define CTR_H
 #include "cryptologic/mode/mode.h"
 #include "cryptologic/crypto.h"
+#include <vector>
+#include <cstdint>
 
 class CTR : public mode{
 private:
@@ -13,13 +15,13 @@ public:
 	CTR(crypto::crypto_logic cl, block key);
 	~CTR();
 	void encrypt_mode(
-		const block, size_t,
-	       	block&, size_t&,
+		std::vector<uint8_t>,
+		std::vector<uint8_t>&,
 	       	bool
 	) override;
 	void decrypt_mode(
-		const block, size_t,
-	       	block&, size_t&,
+		std::vector<uint8_t>,
+		std::vector<uint8_t>&,
 	       	bool
 	) override;
 };

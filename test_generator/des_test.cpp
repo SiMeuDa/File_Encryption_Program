@@ -24,11 +24,9 @@
 #include <cstring>
 using ck = std::chrono::steady_clock;
 
-size_t ptr_strlen(block ptr);
 bool mode_select(mode* m);
 bool KAT();
 bool round_trip();
-void ptr_erase(block& ptr);
 
 int main(void)
 {
@@ -38,15 +36,15 @@ int main(void)
 	while(flag)
 	{
 		try{
-			std::clog << "===== Known Answer Test =====" << std::endl;
-			if(KAT())
+			std::clog << "===== Known Answer Test =====\n" << std::endl;
+			if(!KAT())
 				throw std::runtime_error("KAT");
-			std::clog << "===== SUCCESS TO KAT ======" << std::endl;
+			std::clog << "===== SUCCESS TO KAT ======\n\n" << std::endl;
 
-			std::clog << "===== Round Trip Test ======" << std::endl;
-			if(round_trip())
+			std::clog << "===== Round Trip Test ======\n" << std::endl;
+			if(!round_trip())
 				throw std::runtime_error("round_trip");
-			std::clog << "====== SUCCESS TO RTT =====" << std::endl;
+			std::clog << "====== SUCCESS TO RTT =====\n\n" << std::endl;
 
 		}catch(std::exception& e){
 			std::clog << "[ERROR]: Failed to DES std( " << e.what() << " )" << std::endl;
@@ -55,7 +53,7 @@ int main(void)
 
 		//End section
 		do{
-			std::clog << "Try Again..? (y/n)" << std::endl;
+			std::clog << "Try Again..? (y/n)\n" << std::endl;
 			std::cin >> str;
 
 			if(str.compare("n") == 0 ||
@@ -111,68 +109,47 @@ bool mode_select(mode* m, block key)
 
 bool KAT(void)
 {
-	uint8_t key[8] = { 0x01, 0x23, 0x45, 0x67, 0x89, 0xAB, 0xCD, 0xEF};
-	uint8_t pt[8] = { 0x4E, 0x6F, 0x77, 0x20, 0x69, 0x73, 0x20, 0x74};
-	uint8_t* result = new uint8_t[8];
+	std::vector<uint8_t> key = { 0x01, 0x23, 0x45, 0x67, 0x89, 0xAB, 0xCD, 0xEF};
+	std::vector<uint8_t> pt = { 0x4E, 0x6F, 0x77, 0x20, 0x69, 0x73, 0x20, 0x74};
+	std::vector<uint8_t> result;
 	size_t res_size = 0;
-	uint8_t ct[8] = { 0x3F, 0xA4, 0x0E, 0x8A, 0x98, 0x4D, 0x48, 0x15};
+	std::vector<uint8_t> ct = { 0x3F, 0xA4, 0x0E, 0x8A, 0x98, 0x4D, 0x48, 0x15};
 
-	mode* m = new ECB(crypto::crypto_logic::DES, key);
+	mode* m = new ECB(crypto::crypto_logic::DES, key.data());
 
-	m->encrypt_mode(pt, sizeof(pt), result, res_size, true);
+	m->encrypt_mode(pt, result, true);
 
 	for(int i = 0 ; i < 8; i++){
 		if(result[i] != ct[i]){
-			ptr_erase(result);
+			crypto::secure_erase<uint8_t>(result.data(), result.size());
 			return false;
 	}}
 
 	delete m;
-	ptr_erase(result);
+	crypto::secure_erase<uint8_t>(result.data(), result.size());
+
 	return true;
 }
 
 bool round_trip(void)
 {
+	std::vector<uint8_t> key = { 0x01, 0x23, 0x45, 0x67, 0x89, 0xAB, 0xCD, 0xEF};
+	std::vector<uint8_t> pt = { 0x4E, 0x6F, 0x77, 0x20, 0x69, 0x73, 0x20, 0x74};
+	std::vector<uint8_t> result, temp;
 
-	uint8_t key[8] = { 0x01, 0x23, 0x45, 0x67, 0x89, 0xAB, 0xCD, 0xEF};
-	uint8_t pt[8] = { 0x4E, 0x6F, 0x77, 0x20, 0x69, 0x73, 0x20, 0x74};
-	uint8_t* result = new uint8_t[8];
-	size_t res_size = 0;
-	uint8_t temp[8] = {};
+	mode* m = new ECB(crypto::crypto_logic::DES, key.data());
 
-	mode* m = new ECB(crypto::crypto_logic::DES, key);
-
-	m->encrypt_mode(pt, sizeof(pt), result, res_size, true);
-	std::memcpy(temp, result, res_size);
-	m->decrypt_mode(temp, sizeof(temp), result, res_size, true);
+	m->encrypt_mode(pt, temp, true);
+	m->decrypt_mode(temp, result, true);
 
 	for(int i = 0 ; i < 8; i++){
 		if(result[i] != pt[i]){
-			delete[] result;
+			crypto::secure_erase<uint8_t>(result.data(), result.size());
 			return false;
 	}}
 
 	delete m;
-	ptr_erase(result);
+	crypto::secure_erase<uint8_t>(result.data(), result.size());
 	return true;
 }
 
-void ptr_erase(block& ptr)
-{
-	if(ptr == nullptr)
-		return;
-
-	uint8_t** pptr = &ptr;
-		
-	for(int i = 0; *pptr != nullptr; i++)
-	{
-		ptr[i] ^= ptr[i];
-		pptr += 1;
-	}
-	
-	delete[] ptr;
-	ptr = nullptr;
-
-	pptr = nullptr;
-}

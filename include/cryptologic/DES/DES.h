@@ -49,7 +49,5 @@ public:
 	void setParity(block) override;
 	size_t get_block_size(void) const noexcept override;
 	
-	uint64_t load64(const block);
-	void store64(uint64_t, block);
 };
 #endif

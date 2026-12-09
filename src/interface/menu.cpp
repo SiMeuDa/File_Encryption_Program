@@ -1,7 +1,8 @@
 #include "interface/menu.h"
-#include "cryptologic/HASH/HASH.h"
-#include "cryptologic/HASH/HES/HES.h"
+#include "cryptologic/hash/hash.h"
+#include "cryptologic/hash/DESH.h"
 #include <iostream>
+#include <vector>
 #include <cstdint>
 #include <cctype>
 #include <cstring>
@@ -22,14 +23,15 @@ void menu::main(int& choice)
 	std::cout << "===============================================\n";
 
 	safe_input(choice);
-
+	
+	std::cout << std::endl;
 }
 
-void menu::take_key(const crypto::crypto_logic& cl, block& key)
+void menu::take_key(const crypto::crypto_logic& cl, std::vector<uint8_t>& key)
 {
 	std::string str = "";
 	bool eof = false;
-	HASH** h = nullptr;
+	hash* h = nullptr;
 
 	size_t repeat = 0;
 
@@ -41,53 +43,29 @@ void menu::take_key(const crypto::crypto_logic& cl, block& key)
 		throw std::invalid_argument("invalid crypto logic");
 	}	
 
-	h = new HASH*[repeat];
+	key.assign(repeat * 8, 0x00);
 
-	for(int i = 0; i < repeat; i++)
-		h[i] = new HES();
-
-	if(key == nullptr)
-	{
-		key = new(std::nothrow) uint8_t[8 * repeat];
-		if(key == nullptr)
-		{
-			for(int i = repeat - 1; i > 0; i--){
-				delete h[i];
-				h[i] = nullptr;
-			}
-			delete[] h;
-			h = nullptr;
-
-			throw std::bad_alloc();
-		}
-	}
+	h = new DESH(cl, key.data());
 
 	std::cin.ignore();
 
-	for(size_t i = 0; i < repeat; i++)
-	{
-		std::cout << "key: ";
+	std::cout << "key: ";
 	
-		getline(std::cin, str);
-		if(str != "file")
-			h[i]->hash(std::string_view(str), key + 8 * i);
+	getline(std::cin, str);
+
+	if(str != "file")
+		h->do_hash(std::string_view(str), key);
 #if __cplusplus >= 201703L
-		else
-		{
-			std::cout << "file path: ";
-			getline(std::cin, str);
+	else
+	{
+		std::cout << "file path: ";
+		getline(std::cin, str);
 
-			h[i]->hash(std::filesystem::path(str), key + 8 * i);
-		}
+		h->do_hash(std::filesystem::path(str), key);
+	}
 #endif
-	}
 
-	for(int i = repeat - 1; i >= 0; i--){
-		delete h[i];
-		h[i] = nullptr;
-	}
-
-	delete[] h;
+	delete h;
 	h = nullptr;
 }
 

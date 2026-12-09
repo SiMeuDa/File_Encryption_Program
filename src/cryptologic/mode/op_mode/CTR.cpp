@@ -3,6 +3,7 @@
 #include "cryptologic/mode/mode.h"
 #include "cryptologic/crypto.h"
 
+#include <vector>
 #include <cstdint>
 #include <cstring>
 #include <stdexcept>
@@ -12,10 +13,32 @@
 #include <atomic>
 
 CTR::CTR(crypto::crypto_logic cl, block key) : 
-mode(cl, key), isFirst(true), counter(nullptr), result_counter(nullptr), init_counter(nullptr) {}
+mode(cl, key), isFirst(true), counter(nullptr), result_counter(nullptr), init_counter(nullptr) 
+{
+	counter = new uint8_t[block_len]();
+	result_counter = new(std::nothrow) uint8_t[block_len]();
+	if(result_counter == nullptr)
+	{
+		delete[] counter;
+		counter = nullptr;
+
+		throw std::bad_alloc();
+	}
+	init_counter = new(std::nothrow) uint8_t[block_len]();
+	if(init_counter == nullptr)
+	{
+		delete[] counter;
+		counter = nullptr;
+
+		delete[] result_counter;
+		result_counter = nullptr;
+
+		throw std::bad_alloc();
+	}
+}
 
 CTR::~CTR()
-{
+{ 
 	if(counter != nullptr)
 	{
 		delete[] counter;
@@ -26,27 +49,26 @@ CTR::~CTR()
 		delete[] result_counter;
 		result_counter = nullptr;
 	}
-
 	if(init_counter != nullptr)
 	{
 		delete[] init_counter;
 		init_counter = nullptr;
 	}
-}
+} 
 
 void CTR::set_counter(void)
 {
+	std::vector<uint8_t> temp;
+
 	//initialize counter
-	counter = random();
-	result_counter = new(std::nothrow) uint8_t[block_len];
-	if(result_counter == nullptr)
-	{
-		delete[] counter;
-		throw std::bad_alloc();
-	}
+	mode::random(temp);
+
+	std::memcpy(counter, temp.data(), block_len);
 
 	for(size_t i = block_len - (block_len / 2); i < block_len; i++)
 		counter[i] = 0x00;
+
+	std::memcpy(init_counter, counter, block_len);
 }
 
 
@@ -74,76 +96,42 @@ void CTR::increment(block value)
 }
 
 void CTR::encrypt_mode(
-	const block msg, size_t input_size,
-       	block& output, size_t& output_size,
+	std::vector<uint8_t> input,
+	std::vector<uint8_t>& output,
        	bool eof
 ){
-	if((input_size == 0) && eof)
+	if(input.empty())
 	{
 		isFirst = true;
 		return;
 	}
-	if(msg == nullptr || output == nullptr ||	
-		input_size == 0 || block_len == 0)
-		return;
 
-	output_size = input_size;
 
 	if(isFirst)
-	{
-		//set counter
 		set_counter();
-		if(init_counter == nullptr)
-		{
-			init_counter = new(std::nothrow) uint8_t[block_len];
-			if(init_counter == nullptr)
-			{
-				delete[] counter;
-				counter = nullptr;
 
-				delete[] result_counter;
-				result_counter = nullptr;
-			}
-		}
-		std::memcpy(init_counter, counter, block_len);
+	std::size_t in_size = input.size();
 
-		//prevent double free
-		if(output != nullptr)
-		{
-			delete[] output;
-			output = nullptr;
-		}
-
-		output_size += block_len;
-
-		output = new(std::nothrow) uint8_t[output_size];
-		if(output == nullptr)
-		{
-			delete[] counter;
-			counter = nullptr;
-
-			delete[] result_counter;
-			result_counter = nullptr;
-
-			delete[] init_counter;
-			init_counter = nullptr;
-
-			throw std::bad_alloc();
-		}
-	}
+	if((output.size() != in_size) && isFirst)
+		output.resize(in_size + 1);
+	else if(output.size() != in_size)
+		output.resize(in_size);
 
 
-	for(size_t i = 0; i < input_size; i += block_len)
+	uint8_t* raw_input = input.data(),* raw_output = output.data();
+
+
+	for(std::size_t i = 0; i < in_size; i += block_len)
 	{
 		//do cipher
 		crypto_ptr->cipher(counter, result_counter);
 		
 		//check real size (CTR don't padding)
-		size_t real_size = (block_len > input_size - i) ? input_size - i : block_len;
+		size_t real_size = (block_len > in_size - i) ? in_size - i : block_len;
 
 		//do xor
 		for(size_t j = 0; j < real_size; j++)
-			output[i + j] = msg[i + j] ^ result_counter[j];
+			raw_output[i + j] = raw_input[i + j] ^ result_counter[j];
 
 		//increase counter
 		increment(counter);
@@ -151,80 +139,60 @@ void CTR::encrypt_mode(
 
 	if(isFirst)
 	{
-		std::memmove(output + block_len, output, input_size);
-		std::memcpy(output, init_counter, block_len);
-
-		delete[] init_counter;
-		init_counter = nullptr;
+		output.insert(output.begin(), init_counter, init_counter + block_len);
 
 		isFirst = false;
 	}
 
 	if(eof)
-	{               
-		delete[] counter;
-		counter = nullptr;
-
-		delete[] result_counter;
-		result_counter = nullptr;
+	{ 
 
 		isFirst = true;
 	}
 }
 
 void CTR::decrypt_mode(
-	const block msg, size_t input_size,
-       	block& output, size_t& output_size, 
+	std::vector<uint8_t> input,
+	std::vector<uint8_t>& output,
 	bool eof
 ){ 
-	if((input_size == 0) && eof)
+	std::size_t in_size = input.size();
+
+	if((in_size == 0) || (in_size <= block_len && isFirst))
 	{
 		isFirst = true;
 		return;
 	}
 
-	if(input_size == 0 || block_len == 0 || 
-	(input_size <= block_len && isFirst))
-		return;
-
-	output_size = input_size;
 	
 	if(isFirst)
 	{
-		delete[] output;
-		output = nullptr;
-
 		set_counter();
-	
-		std::memcpy(counter, msg, block_len);
 		
-		output_size -= block_len;
+		std::memcpy(counter, input.data(), block_len);
 
-		output = new(std::nothrow) uint8_t[output_size];
-		if(output == nullptr)
-		{
-			delete[] counter;
-			counter = nullptr;
-
-			delete[] result_counter;
-			result_counter = nullptr;
-		}
+		input.erase(input.begin(), input.begin() + block_len);
 		
 		isFirst = false;
-
-		std::memmove(msg, msg + block_len, output_size);
+		
+		in_size -= block_len;
 	}
 
-	for(size_t i = 0; i < output_size; i += block_len)
+	if(output.size() != in_size)
+		output.resize(in_size);
+
+	uint8_t* raw_input = input.data(),* raw_output = output.data();
+
+	for(size_t i = 0; i < in_size; i += block_len)
 	{
 		//do cipher
 		crypto_ptr->cipher(counter, result_counter);
 
-		size_t real_size = (block_len > output_size - i) ? output_size - i : block_len;
+		size_t real_size = (block_len > in_size - i) ? in_size - i : block_len;
 
 		//do xor
 		for(size_t j = 0; j < real_size; j++)
-			output[i + j] = msg[i + j] ^ result_counter[j];
+			raw_output[i + j] = raw_input[i + j] ^ result_counter[j];
 
 		//increase counter
 		increment(counter);
@@ -232,12 +200,6 @@ void CTR::decrypt_mode(
 
 	if(eof)
 	{
-		delete[] counter;
-		counter = nullptr;
-		
-		delete[] result_counter;
-		result_counter = nullptr;
-
 		isFirst = true;
 	}
 }

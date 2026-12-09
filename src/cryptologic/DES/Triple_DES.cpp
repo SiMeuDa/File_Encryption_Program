@@ -3,11 +3,11 @@
 #include <cstdint>
 #include <stdexcept>
 
-Triple_DES::Triple_DES(const block key, const block key2)
+Triple_DES::Triple_DES(const block key)
 {
 	des_ptr[0] = new DES(key);
 
-	des_ptr[1] = new(std::nothrow) DES(key2);
+	des_ptr[1] = new(std::nothrow) DES(key + des_ptr[0]->get_block_size());
 	if(des_ptr[1] == nullptr)
 	{
 		delete des_ptr[0];
@@ -63,7 +63,7 @@ void Triple_DES::chg_key(const block key)
 		throw std::bad_alloc();
 	
 	des_ptr[0]->chg_key(key);
-	des_ptr[1]->chg_key(key + block_size);
+	des_ptr[1]->chg_key(key + des_ptr[0]->get_block_size());
 
 }
 

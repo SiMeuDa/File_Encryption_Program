@@ -11,7 +11,11 @@ DES::DES(block key)
 	chg_key(key);
 }	
 
-DES::~DES() { crypto::secure_erase(EnsubKey); crypto::secure_erase(DesubKey); }
+DES::~DES() 
+{ 
+	crypto::secure_erase<uint64_t>(EnsubKey.data(), EnsubKey.size()); 
+	crypto::secure_erase<uint64_t>(DesubKey.data(), EnsubKey.size()); 
+}
 
 void DES::set_IF(void)
 {
@@ -84,21 +88,6 @@ void DES::chg_key(const block key)
 	this->keySchedule(key);
 }
 
-uint64_t DES::load64(block input)
-{
-	uint64_t result = 0;
-
-	for(int i = 0; i < 8; i++)
-		result |= static_cast<uint64_t>(input[i]) << (8 * (7 - i));
-
-	return result;
-}
-
-void DES::store64(uint64_t input, block output)
-{
-	for(int i = 0; i < 8; i++)
-		output[i] = (input >> 8 * i) & 0xFF;
-}
 
 uint32_t DES::LCS28(uint32_t value, size_t count)
 {
@@ -171,7 +160,7 @@ void DES::keySchedule(block key)
 	uint64_t result = 0, temp = 0;
 	uint32_t C = 0, D = 0;
 
-	temp = DES::load64(key);
+	temp = crypto::load<uint64_t>(key);
 
 	//PC - 1
 	for(int i = 0; i < 28; i++)
@@ -219,7 +208,7 @@ void DES::cipher(const block input, block output)
 	if(input == nullptr ||
 	output == nullptr)
 		return;
-	uint64_t input64 = load64(input);
+	uint64_t input64 = crypto::load<uint64_t>(input);
 
 	//Initailze Permutation
 	input64 = this->IP(input64);
@@ -231,7 +220,7 @@ void DES::cipher(const block input, block output)
 	input64 = this->FP(input64);
 
 	//store output for uint8+t array
-	store64(input64, output);
+	crypto::store<uint64_t>(input64, output);
 }
 
 void DES::decipher(const block input, block output)
@@ -239,7 +228,7 @@ void DES::decipher(const block input, block output)
 	if(input == nullptr ||
 	output == nullptr)
 		return;
-	uint64_t input64 = load64(input);
+	uint64_t input64 = crypto::load<uint64_t>(input);
 
 	//Initailze Permutation
 	input64 = this->IP(input64);
@@ -250,7 +239,7 @@ void DES::decipher(const block input, block output)
 	//Final Permutation
 	input64 = this->FP(input64);
 
-	store64(input64, output);
+	crypto::store<uint64_t>(input64, output);
 }
 
 size_t DES::get_block_size(void) const noexcept { return block_size; }

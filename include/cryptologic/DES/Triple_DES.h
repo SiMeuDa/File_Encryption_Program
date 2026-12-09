@@ -11,7 +11,7 @@ private:
 	void setParity(block) override;
 public:
 	//Make Sub Key vector
-	Triple_DES(const block key1, const block key2);
+	Triple_DES(const block key);
 	~Triple_DES();
 
 	void cipher(const block, block) override;

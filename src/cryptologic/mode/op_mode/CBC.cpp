@@ -11,28 +11,9 @@
 #include <chrono>
 #include <atomic>
 
-CBC::CBC(crypto::crypto_logic cl, block key) : mode(cl, key), isFirst(true), IV(nullptr), init_IV(nullptr){}
-
-CBC::~CBC()
+CBC::CBC(crypto::crypto_logic cl, block key) : mode(cl, key), isFirst(true), IV(nullptr), init_IV(nullptr) 
 {
-	if(IV != nullptr)
-	{
-		delete[] IV;
-		IV = nullptr;
-	}
-
-	if(init_IV != nullptr)
-	{
-		delete[] init_IV;
-		IV = nullptr;
-	}
-}
-
-//initialize IV
-void CBC::set_IV(void)
-{ 
-	IV = random(); 
-
+	IV = new uint8_t[block_len];
 	init_IV = new(std::nothrow) uint8_t[block_len];
 	if(init_IV == nullptr)
 	{
@@ -43,153 +24,126 @@ void CBC::set_IV(void)
 	}
 }
 
-
-void CBC::encrypt_mode(
-	const block msg, size_t input_size,
-       	block& output, size_t& output_size,
-       	bool eof
-){
-	if(msg == nullptr || output == nullptr ||	
-		input_size == 0 || block_len == 0)
-		return;
-
-	output_size = input_size;
-	
-	//setting initialize vector
-	if(isFirst)
-	{
-		set_IV();
-
-		std::memcpy(init_IV, IV, block_len);
-
-		output_size += block_len;
-		
-		//set output memory space
-		delete[] output;
-
-		output = new(std::nothrow) uint8_t[output_size];
-		if(output == nullptr)
-		{
-			delete[] IV;
-			IV = nullptr;
-
-			delete[] init_IV;
-			init_IV = nullptr;
-
-			throw std::bad_alloc();
-		}
-	}
-	
-	//padding logic
-	if(eof)
-	{
-		size_t remain = block_len - input_size % block_len;
-
-		block temp = mode::padding(msg + input_size - remain, remain);
-
-		std::memcpy(msg + input_size - remain, temp, block_len);
-
-		delete[] temp;
-		temp = nullptr;
-	}
-
-	//do encryption
-	for(size_t i = 0; i < input_size; i += block_len)
-	{
-		for(size_t j = 0; j < block_len; j++)
-			IV[j] ^= msg[i + j];
-		
-		crypto_ptr->cipher(IV, output + i);
-		
-		std::memcpy(IV, output + i, block_len);
-	}
-	
-	//set IV in front of output
-	if(isFirst)
-	{
-		std::memmove(output + block_len, output, input_size);
-		std::memcpy(output, init_IV, block_len);
-
-		delete[] init_IV;
-		init_IV = nullptr;
-
-		isFirst = false;
-	}
-
-	if(eof)
-	{
+CBC::~CBC() 
+{
+      	if(IV != nullptr)
+      	{
 		delete[] IV;
 		IV = nullptr;
+	}	      
 
-		isFirst = true;
+	if(init_IV != nullptr)
+	{
+		delete[] init_IV;
+		init_IV = nullptr;
 	}
 }
 
-void CBC::decrypt_mode(
-	const block msg, size_t input_size,
-       	block& output, size_t& output_size, 
-	bool eof
-){ 
-	if(input_size == 0 || block_len == 0 || 
-	(input_size <= block_len && isFirst) ||
-	(input_size % block_len))
+//initialize IV
+void CBC::set_IV(void)
+{ 
+	std::vector<uint8_t> ran;
+
+	mode::random(ran);
+	
+	if((IV == nullptr) || (init_IV == nullptr))
+		throw std::bad_alloc();
+
+	std::memcpy(IV, ran.data(), block_len);
+	std::memcpy(init_IV, ran.data(), block_len);
+}
+
+
+void CBC::encrypt_mode(
+	std::vector<uint8_t> input,
+	std::vector<uint8_t>& output,
+       	bool eof
+){
+	if(input.empty())
 		return;
 
-	output_size = input_size;
+	//setting initialize vector
+	if(isFirst)
+		set_IV();
+		
+	//padding logic
+	if(eof)
+		mode::padding(input);
+
+	std::size_t in_size = input.size();
+
+	if((output.size() != in_size) && isFirst)
+		output.resize(in_size + 1);
+	else if(output.size() != in_size)
+		output.resize(in_size);
+
+
+	uint8_t* raw_input = input.data(),
+		* raw_output = output.data();
+
+	//do encryption
+	for(std::size_t i = 0; i < in_size; i += block_len)
+	{
+		for(std::size_t j = 0; j < block_len; j++)
+			IV[j] ^= raw_input[i + j];
+		
+		crypto_ptr->cipher(IV, raw_output + i);
+		
+		std::memcpy(IV, raw_output + i, block_len);
+	}
+
+	//set IV in front of output
+	if(isFirst)
+		output.insert(output.begin(), init_IV, init_IV + block_len);
+
+	if(eof)
+		isFirst = true;
+}
+
+void CBC::decrypt_mode(
+	std::vector<uint8_t> input,
+	std::vector<uint8_t>& output,
+	bool eof
+){ 
+	std::size_t in_size = input.size();
+	
+	if(in_size == 0 || 
+	(in_size <= block_len && isFirst) ||
+	(in_size % block_len))
+		return;
 
 	//set initialize vector
 	if(isFirst)
 	{
-		set_IV();
-		
-		std::memcpy(IV, msg, block_len);
-		
-		output_size -= block_len;
+		std::memcpy(IV, input.data(), block_len);
 
-		std::memmove(msg, msg + block_len, output_size);
+		input.erase(input.begin(), input.begin() + block_len);
 
 		isFirst = false;
 		
-		//set output memory space
-		delete[] output;
-
-		output = new(std::nothrow) uint8_t[output_size];
-		if(output == nullptr)
-		{
-			delete[] IV;
-			IV = nullptr;
-
-			throw std::bad_alloc();
-		}
+		in_size -= block_len;
 	}
+
+	if(output.size() != in_size)
+		output.resize(in_size);
+
+	uint8_t* raw_input = input.data(),
+		* raw_output = output.data();
 	
 	//do decryption
-	for(size_t i = 0; i < output_size; i += block_len)
+	for(size_t i = 0; i < in_size; i += block_len)
 	{
-		crypto_ptr->decipher(msg + i, output + i);
+		crypto_ptr->decipher(raw_input + i, raw_output + i);
 
-		for(size_t j = 0; j < block_len; j++)
-			output[i + j] ^= IV[j];
+		for(std::size_t j = 0; j < block_len; j++)
+			raw_output[i + j] ^= IV[j];
 
-		std::memcpy(IV, msg + i, block_len);
+		std::memcpy(IV, raw_input + i, block_len);
 	}
 
 	if(eof)
 	{
-		size_t remain = block_len;
-
-		std::memcpy(init_IV, output + output_size - block_len, block_len);
-
-		init_IV = mode::unpadding(init_IV, remain);
-
-		std::memcpy(output + output_size - block_len, init_IV, remain);
-
-		output_size = output_size - block_len + remain;
-
-		delete[] init_IV;
-		init_IV = nullptr;
-		delete[] IV;
-		IV = nullptr;
+		mode::unpadding(output);
 
 		isFirst = true;
 	}

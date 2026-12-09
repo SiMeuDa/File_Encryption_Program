@@ -2,6 +2,8 @@
 #define CFB_H
 #include "cryptologic/mode/mode.h"
 #include "cryptologic/crypto.h"
+#include <vector>
+#include <cstdint>
 
 class CFB : public mode{
 private:
@@ -14,13 +16,13 @@ public:
 	CFB(crypto::crypto_logic cl, block key);
 	~CFB();
 	void encrypt_mode(
-		const block, size_t,
-	       	block&, size_t&,
+		std::vector<uint8_t>,
+		std::vector<uint8_t>&,
 	       	bool
 	) override;
 	void decrypt_mode(
-		const block, size_t,
-	       	block&, size_t&,
+		std::vector<uint8_t>,
+		std::vector<uint8_t>&,
 		bool
 	) override;
 };

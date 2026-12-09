@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <iostream>
 #include <stdexcept>
+#include <vector>
 #include "cryptologic/crypto.h"
 
 class menu{
@@ -30,7 +31,7 @@ public:
 	};
 
 	void main(int&);
-	void take_key(const crypto::crypto_logic&, block&);
+	void take_key(const crypto::crypto_logic&, std::vector<uint8_t>&);
 	void crypto_logic(int&);
 	void op_mode(int&);
 	void setting(int&);

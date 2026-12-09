@@ -40,8 +40,8 @@ add_executable(File_Encryption_Program
     src/cryptologic/mode/op_mode/OFB.cpp
 
     # hash
-    src/cryptologic/HASH/HASH.cpp
-    src/cryptologic/HASH/HES/HES.cpp
+    src/cryptologic/hash/hash.cpp
+    src/cryptologic/hash/DESH.cpp
 
     # interface
     src/interface/menu.cpp
@@ -88,7 +88,7 @@ add_executable(DES_testor
        	src/cryptologic/mode/mode.cpp
 
       	src/cryptologic/mode/op_mode/ECB.cpp
-    	src/cryptologic/mode/op_mode/CTR.cpp
+	src/cryptologic/mode/op_mode/CTR.cpp
     	src/cryptologic/mode/op_mode/CBC.cpp
 	src/cryptologic/mode/op_mode/CFB.cpp
 	src/cryptologic/mode/op_mode/OFB.cpp

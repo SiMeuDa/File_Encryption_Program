@@ -63,6 +63,7 @@ void DESH::do_hash(std::filesystem::path p, std::vector<uint8_t>& output)
 	total_len = 0;
 	std::size_t buffer_size = 1024;
 	std::vector<uint8_t> input(buffer_size);
+	bool eof = false;
 	output.resize(8);
 
 	std::ifstream fin(p, std::ios::binary);
@@ -70,17 +71,16 @@ void DESH::do_hash(std::filesystem::path p, std::vector<uint8_t>& output)
 	if(!fin.is_open())
 		throw std::runtime_error("");
 
-	while(1)
-	{
+	do{
 		fin.read(reinterpret_cast<char*>(input.data()), buffer_size);
-
-		if(fin.gcount() == 0)
-			break;
 
 		input.resize(fin.gcount());
 
 		total_len += fin.gcount();
 
-		do_hash(input, output, (fin.peek() == std::ifstream::traits_type::eof()));
-	}
+		eof = (fin.peek() == std::ifstream::traits_type::eof());
+
+		do_hash(input, output, eof);
+	}while(!eof);
+
 }

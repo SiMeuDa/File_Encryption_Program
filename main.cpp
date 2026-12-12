@@ -277,6 +277,8 @@ bool do_stream(fs::path p, std::function<void(std::vector<uint8_t>, std::vector<
 		//if use size_t, it can cause overflow
 		std::streamsize raw_size = fin.gcount();
 		
+		eof = (fin.peek() == std::istream::traits_type::eof());
+
 		if(raw_size != rd_buffer.size())
 			rd_buffer.resize(raw_size);
 
@@ -288,7 +290,7 @@ bool do_stream(fs::path p, std::function<void(std::vector<uint8_t>, std::vector<
 			auto start = ck::now();
 			
 			//do crypto logic (have exception logic)
-			run(rd_buffer, wt_buffer, (fin.peek() == std::ifstream::traits_type::eof()));
+			run(rd_buffer, wt_buffer, eof);
 			
 			m.loading(file_size, count);
 

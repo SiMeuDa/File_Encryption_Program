@@ -276,7 +276,7 @@ bool do_stream(fs::path p, std::function<void(std::vector<uint8_t>, std::vector<
 		fin.read(reinterpret_cast<char*>(rd_buffer.data()), buffer_size);
 		//if use size_t, it can cause overflow
 		std::streamsize raw_size = fin.gcount();
-		eof = fin.eof();
+		eof = (fin.peek() == EOF);
 		if(raw_size != rd_buffer.size())
 			rd_buffer.resize(raw_size);
 

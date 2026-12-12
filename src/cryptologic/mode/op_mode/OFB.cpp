@@ -54,7 +54,7 @@ void OFB::encrypt_mode(
 	bool eof
 ){
 	if(input.empty())
-		return;
+		throw std::invalid_argument("invalid vector input");
 
 	std::size_t in_size = input.size();
 
@@ -64,10 +64,8 @@ void OFB::encrypt_mode(
 		set_IV();
 	}
 
-	if((output.size() != in_size) && isFirst)
-		output.resize(in_size + 1);
-	else if(output.size() != in_size)
-		output.resize(in_size);
+	if(output.size() != in_size + (in_size % block_len))
+		output.resize(in_size + (in_size % block_len));
 
 	uint8_t* raw_input = input.data(),
 		* raw_output = output.data();
@@ -107,9 +105,8 @@ void OFB::decrypt_mode(
 ){
 	std::size_t in_size = input.size();
 
-	if(in_size == 0 || (in_size <= block_len && isFirst) ||
-	(in_size % block_len))
-		return;
+	if(in_size == 0 || (in_size <= block_len && isFirst))
+		throw std::invalid_argument("invalid vector input");
 
 	//set initialize vector
 	if(isFirst)
@@ -123,8 +120,9 @@ void OFB::decrypt_mode(
 		in_size -= block_len;
 	}
 
-	if(output.size() < in_size)
-		output.resize(in_size);
+	//for ensure cipher logic well
+	if(output.size() != in_size + (in_size % block_len))
+		output.resize(in_size + (in_size % block_len));
 	
 	uint8_t* raw_input = input.data(),
 		* raw_output = output.data();

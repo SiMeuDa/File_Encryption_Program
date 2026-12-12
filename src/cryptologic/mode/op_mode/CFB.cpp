@@ -60,10 +60,9 @@ void CFB::encrypt_mode(
 		set_IV();
 
 	std::size_t in_size = input.size();
-	if((output.size() != in_size) && isFirst)
-		output.resize(in_size + 1);
-	else if(output.size() != in_size)
-		output.resize(in_size);
+
+	if(output.size() != in_size + (in_size % block_len))
+		output.resize(in_size + (in_size % block_len));
 
 	uint8_t* raw_input = input.data(),* raw_output = output.data();
 	
@@ -115,10 +114,12 @@ void CFB::decrypt_mode(
 		input.erase(input.begin(), input.begin() + block_len);		
 
 		in_size -= block_len;
+
+		isFirst = false;
 	}
 
-	if(output.size() != in_size)
-		output.resize(in_size);
+	if(output.size() != in_size + (in_size % block_len))
+		output.resize(in_size + (in_size % block_len));
 
 	uint8_t* raw_input = input.data(),
 		* raw_output = output.data();
@@ -139,7 +140,6 @@ void CFB::decrypt_mode(
 
 	if(eof)
 	{
-
 		isFirst = true;
 	}
 }

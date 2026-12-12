@@ -101,10 +101,7 @@ void CTR::encrypt_mode(
        	bool eof
 ){
 	if(input.empty())
-	{
-		isFirst = true;
-		return;
-	}
+		throw std::invalid_argument("invalid vector input");
 
 
 	if(isFirst)
@@ -112,10 +109,8 @@ void CTR::encrypt_mode(
 
 	std::size_t in_size = input.size();
 
-	if((output.size() != in_size) && isFirst)
-		output.resize(in_size + 1);
-	else if(output.size() != in_size)
-		output.resize(in_size);
+	if(output.size() != in_size + (in_size % block_len))
+		output.resize(in_size + (in_size % block_len));
 
 
 	uint8_t* raw_input = input.data(),* raw_output = output.data();
@@ -146,7 +141,6 @@ void CTR::encrypt_mode(
 
 	if(eof)
 	{ 
-
 		isFirst = true;
 	}
 }
@@ -159,11 +153,7 @@ void CTR::decrypt_mode(
 	std::size_t in_size = input.size();
 
 	if((in_size == 0) || (in_size <= block_len && isFirst))
-	{
-		isFirst = true;
-		return;
-	}
-
+		throw std::invalid_argument("invalid vector input");
 	
 	if(isFirst)
 	{
@@ -178,8 +168,8 @@ void CTR::decrypt_mode(
 		in_size -= block_len;
 	}
 
-	if(output.size() != in_size)
-		output.resize(in_size);
+	if(output.size() != in_size + (in_size % block_len))
+		output.resize(in_size + (in_size % block_len));
 
 	uint8_t* raw_input = input.data(),* raw_output = output.data();
 

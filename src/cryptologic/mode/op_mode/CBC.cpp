@@ -60,7 +60,7 @@ void CBC::encrypt_mode(
        	bool eof
 ){
 	if(input.empty())
-		return;
+		throw std::invalid_argument("invalid vector input");
 
 	//setting initialize vector
 	if(isFirst)
@@ -71,10 +71,8 @@ void CBC::encrypt_mode(
 		mode::padding(input);
 
 	std::size_t in_size = input.size();
-
-	if((output.size() != in_size) && isFirst)
-		output.resize(in_size + 1);
-	else if(output.size() != in_size)
+	
+	if(output.size() != in_size)
 		output.resize(in_size);
 
 
@@ -94,7 +92,10 @@ void CBC::encrypt_mode(
 
 	//set IV in front of output
 	if(isFirst)
+	{
 		output.insert(output.begin(), init_IV, init_IV + block_len);
+		isFirst = false;
+	}
 
 	if(eof)
 		isFirst = true;
@@ -110,7 +111,7 @@ void CBC::decrypt_mode(
 	if(in_size == 0 || 
 	(in_size <= block_len && isFirst) ||
 	(in_size % block_len))
-		return;
+		throw std::invalid_argument("invalid vector input");
 
 	//set initialize vector
 	if(isFirst)

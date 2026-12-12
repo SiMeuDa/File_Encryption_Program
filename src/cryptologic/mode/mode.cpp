@@ -20,12 +20,15 @@ mode::mode(crypto::crypto_logic cl, block key)
 
 void mode::padding(std::vector<uint8_t>& msg)
 {	
-	if(msg.empty())
-		throw std::invalid_argument("Invalid input value");
-	
 	//copy msg
 	//take padding number(PKCS#7 Standard)
 	uint8_t padding_num = block_len - (msg.size() % block_len);
+	
+	if(msg.empty())
+	{
+		msg.assign(padding_num, block_len);
+		return;
+	}
 	
 	//do padding(PKCS#7 Standard)
 	msg.insert(msg.end(), padding_num, padding_num);

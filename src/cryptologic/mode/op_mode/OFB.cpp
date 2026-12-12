@@ -53,15 +53,17 @@ void OFB::encrypt_mode(
 	std::vector<uint8_t>& output,
 	bool eof
 ){
-	if(input.empty())
-		throw std::invalid_argument("invalid vector input");
-
 	std::size_t in_size = input.size();
 
 	//set IV
 	if(isFirst)
-	{
 		set_IV();
+	
+	//isempty
+	if(in_size == 0)
+	{
+		output.assign(IV, IV + block_len);
+		return;
 	}
 
 	if(output.size() != in_size + (in_size % block_len))

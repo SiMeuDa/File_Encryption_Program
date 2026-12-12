@@ -52,14 +52,17 @@ void CFB::encrypt_mode(
 	std::vector<uint8_t>& output,
 	bool eof
 ){
-	if(input.empty())
-		return;
+	std::size_t in_size = input.size();
 
 	//set IV
 	if(isFirst)
 		set_IV();
 
-	std::size_t in_size = input.size();
+	if(in_size == 0)
+	{
+		output.assign(IV, IV + block_len);
+		return;
+	}
 
 	if(output.size() != in_size + (in_size % block_len))
 		output.resize(in_size + (in_size % block_len));

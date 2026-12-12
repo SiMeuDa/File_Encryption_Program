@@ -61,9 +61,10 @@ void DESH::do_hash(std::string_view str, std::vector<uint8_t>& output)
 void DESH::do_hash(std::filesystem::path p, std::vector<uint8_t>& output)
 {
 	total_len = 0;
-	std::vector<uint8_t> input;
-	output.resize(8);
 	std::size_t buffer_size = 1024;
+	std::vector<uint8_t> input(buffer_size);
+	output.resize(8);
+
 	std::ifstream fin(p, std::ios::binary);
 
 	if(!fin.is_open())
@@ -75,6 +76,8 @@ void DESH::do_hash(std::filesystem::path p, std::vector<uint8_t>& output)
 
 		if(fin.gcount() == 0)
 			break;
+		
+		input.resize(fin.gcount());
 
 		total_len += fin.gcount();
 

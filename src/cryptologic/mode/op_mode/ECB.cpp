@@ -11,9 +11,7 @@ void ECB::encrypt_mode(
 	std::vector<uint8_t>& output,
        	bool eof
 ){
-	std::size_t in_size = input.size();
-	
-	if(in_size == 0)
+	if(input.empty())
 	{
 		output.assign(static_cast<uint8_t>(block_len), block_len);
 		return;
@@ -22,6 +20,7 @@ void ECB::encrypt_mode(
 	if(eof)
 		mode::padding(input);
 
+	std::size_t in_size = input.size();
 
 	if(output.size() != in_size)
 		output.resize(in_size);

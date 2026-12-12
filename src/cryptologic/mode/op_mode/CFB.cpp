@@ -64,8 +64,8 @@ void CFB::encrypt_mode(
 		return;
 	}
 
-	if(output.size() != in_size + (in_size % block_len))
-		output.resize(in_size + (in_size % block_len));
+	if(output.size() != in_size + (in_size - (in_size % block_len)))
+		output.resize(in_size + (in_size - (in_size % block_len)));
 
 	uint8_t* raw_input = input.data(),* raw_output = output.data();
 	
@@ -105,7 +105,7 @@ void CFB::decrypt_mode(
 	std::size_t in_size = input.size();
 
 	if(in_size == 0 || (in_size <= block_len && isFirst))
-		return;
+		throw std::invalid_argument("invalid vector input");
 
 	//set initialize vector
 	if(isFirst)
@@ -121,8 +121,8 @@ void CFB::decrypt_mode(
 		isFirst = false;
 	}
 
-	if(output.size() != in_size + (in_size % block_len))
-		output.resize(in_size + (in_size % block_len));
+	if(output.size() != in_size + (in_size - (in_size % block_len)))
+		output.resize(in_size + (in_size - (in_size % block_len)));
 
 	uint8_t* raw_input = input.data(),
 		* raw_output = output.data();

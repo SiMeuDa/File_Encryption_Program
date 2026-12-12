@@ -59,16 +59,17 @@ void CBC::encrypt_mode(
 	std::vector<uint8_t>& output,
        	bool eof
 ){
-	std::size_t in_size = input.size();
-	
 	//setting initialize vector
 	if(isFirst)
 		set_IV();
 		
-	if(input.empty()){
+	if(input.empty())
+	{
 		output.assign(IV, IV + block_len);
 		return;
 	}
+
+	std::size_t in_size = input.size();
 
 	//padding logic
 	if(eof)

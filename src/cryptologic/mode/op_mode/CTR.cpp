@@ -110,8 +110,8 @@ void CTR::encrypt_mode(
 		return;
 	}
 
-	if(output.size() != in_size + (in_size % block_len))
-		output.resize(in_size + (in_size % block_len));
+	if(output.size() != in_size)
+		output.resize(in_size);
 
 
 	uint8_t* raw_input = input.data(),* raw_output = output.data();

@@ -76,11 +76,11 @@ void DESH::do_hash(std::filesystem::path p, std::vector<uint8_t>& output)
 
 		if(fin.gcount() == 0)
 			break;
-		
+
 		input.resize(fin.gcount());
 
 		total_len += fin.gcount();
 
-		do_hash(input, output, fin.eof());
+		do_hash(input, output, (fin.peek() == std::ifstream::traits_type::eof()));
 	}
 }

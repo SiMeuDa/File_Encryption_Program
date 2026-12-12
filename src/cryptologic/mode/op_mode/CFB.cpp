@@ -76,7 +76,9 @@ void CFB::encrypt_mode(
 	{
 		crypto_ptr->cipher(IV, raw_output + i);
 		
-		for(size_t j = 0; j < block_len; j++)
+		std::size_t real_size = (in_size - i > block_len) ? block_len : in_size - i;
+		
+		for(size_t j = 0; j < real_size; j++)
 			raw_output[i + j] ^= raw_input[i + j];
 
 		std::memcpy(IV, raw_output + i, block_len);
@@ -142,7 +144,9 @@ void CFB::decrypt_mode(
 	{
 		crypto_ptr->cipher(IV, raw_output + i);
 		
-		for(size_t j = 0; j < block_len; j++)
+		std::size_t real_size = (in_size - i > block_len) ? block_len : in_size - i;
+
+		for(size_t j = 0; j < real_size; j++)
 			raw_output[i + j] ^= raw_input[i + j];
 
 		std::memcpy(IV, raw_input + i, block_len);

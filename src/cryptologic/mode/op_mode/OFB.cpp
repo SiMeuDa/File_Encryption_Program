@@ -80,8 +80,10 @@ void OFB::encrypt_mode(
 		crypto_ptr->cipher(IV, raw_output + i);
 		
 		std::memcpy(IV, raw_output + i, block_len);
+	
+		std::size_t real_size = (in_size - i > block_len) ? block_len : in_size - i;
 
-		for(size_t j = 0; j < buf_size; j++)
+		for(size_t j = 0; j < real_size; j++)
 			raw_output[i + j] ^= raw_input[i + j];
 	}
 
@@ -144,6 +146,8 @@ void OFB::decrypt_mode(
 		crypto_ptr->cipher(IV, raw_output + i);
 		
 		std::memcpy(IV, raw_output + i, block_len);
+
+		std::size_t real_size = (in_size - i > block_len) ? block_len : in_size - i;
 
 		for(size_t j = 0; j < block_len; j++)
 			raw_output[i + j] ^= raw_input[i + j];

@@ -123,12 +123,14 @@ void OFB::decrypt_mode(
 		
 		in_size -= block_len;
 		
+		if(!eof)
+			isFirst = false;
+
 		if(in_size == 0){
 			output.clear();
 			return;
 		}
 
-		isFirst = false;
 	}
 
 	//for ensure cipher logic well

@@ -131,13 +131,15 @@ void CBC::decrypt_mode(
 		input.erase(input.begin(), input.begin() + block_len);
 
 		in_size -= block_len;
+		
+		if(!eof)
+			isFirst = false;
 
 		if(in_size == 0){
 			output.clear();
 			return;
 		}
 
-		isFirst = false;
 	}
 
 	if(output.size() != in_size)

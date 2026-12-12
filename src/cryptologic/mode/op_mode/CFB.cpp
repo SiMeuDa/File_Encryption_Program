@@ -122,13 +122,15 @@ void CFB::decrypt_mode(
 		input.erase(input.begin(), input.begin() + block_len);		
 
 		in_size -= block_len;
+		
+		if(!eof)
+			isFirst = false;
 
 		if(in_size == 0){
 			output.clear();
 			return;
 		}
 
-		isFirst = false;
 	}
 
 	std::size_t buf_size = (in_size + block_len - 1) / block_len * block_len;

@@ -13,7 +13,10 @@ void ECB::encrypt_mode(
 ){
 	if(input.empty())
 	{
-		output.assign(static_cast<uint8_t>(block_len), block_len);
+		input.assign(static_cast<uint8_t>(block_len), block_len);
+		output.resize(block_len);
+		crypto_ptr->cipher(input.data(), output.data());
+
 		return;
 	}
 
@@ -52,8 +55,7 @@ void ECB::decrypt_mode(
 	for(start = 0; start < in_size; start += block_len)
 		crypto_ptr->decipher(raw_input + start, raw_output + start);
 
-
 	if(eof)
 		mode::unpadding(output);
-
 }
+

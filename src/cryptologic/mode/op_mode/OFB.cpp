@@ -66,24 +66,26 @@ void OFB::encrypt_mode(
 		return;
 	}
 
-	if(output.size() != in_size + (in_size - (in_size % block_len)))
-		output.resize(in_size + (in_size - (in_size % block_len)));
+	std::size_t buf_size = (in_size + block_len - 1) / block_len * block_len;
+
+	if(output.size() != buf_size)
+		output.resize(buf_size);
 
 	uint8_t* raw_input = input.data(),
 		* raw_output = output.data();
 
 	//do encryption
-	for(std::size_t i = 0; i < in_size; i += block_len)
+	for(std::size_t i = 0; i < buf_size; i += block_len)
 	{
 		crypto_ptr->cipher(IV, raw_output + i);
 		
 		std::memcpy(IV, raw_output + i, block_len);
 
-		size_t real_size = (in_size - i > block_len)? block_len : in_size - i;
-
-		for(size_t j = 0; j < real_size; j++)
+		for(size_t j = 0; j < buf_size; j++)
 			raw_output[i + j] ^= raw_input[i + j];
 	}
+
+	output.resize(in_size);
 
 	//set IV in front of output
 	if(isFirst)
@@ -107,7 +109,7 @@ void OFB::decrypt_mode(
 ){
 	std::size_t in_size = input.size();
 
-	if(in_size == 0 || (in_size <= block_len && isFirst))
+	if(in_size == 0 || (in_size < block_len && isFirst))
 		throw std::invalid_argument("invalid vector input");
 
 	//set initialize vector
@@ -117,30 +119,37 @@ void OFB::decrypt_mode(
 
 		input.erase(input.begin(), input.begin() + block_len);
 		
-		isFirst = false;
-		
 		in_size -= block_len;
+		
+		if(in_size == 0){
+			output.clear();
+			return;
+		}
+
+		isFirst = false;
 	}
 
 	//for ensure cipher logic well
-	if(output.size() != in_size + (in_size - (in_size % block_len)))
-		output.resize(in_size + (in_size - (in_size % block_len)));
+	std::size_t buf_size = (in_size + block_len - 1) / block_len * block_len;
+
+	if(output.size() != buf_size)
+		output.resize(buf_size);
 	
 	uint8_t* raw_input = input.data(),
 		* raw_output = output.data();
 
 	//do decryption
-	for(std::size_t i = 0; i < in_size; i += block_len)
+	for(std::size_t i = 0; i < buf_size; i += block_len)
 	{
 		crypto_ptr->cipher(IV, raw_output + i);
 		
 		std::memcpy(IV, raw_output + i, block_len);
 
-		size_t real_size = (in_size - i > block_len)? block_len : in_size - i;
-
-		for(size_t j = 0; j < real_size; j++)
+		for(size_t j = 0; j < block_len; j++)
 			raw_output[i + j] ^= raw_input[i + j];
 	}
+
+	output.resize(in_size);
 
 	if(eof)
 	{

@@ -64,23 +64,26 @@ void CFB::encrypt_mode(
 		return;
 	}
 
-	if(output.size() != in_size + (in_size - (in_size % block_len)))
-		output.resize(in_size + (in_size - (in_size % block_len)));
+	std::size_t buf_size = (in_size + block_len - 1) / block_len * block_len;
+
+	if(output.size() != buf_size)
+		output.resize(buf_size);
 
 	uint8_t* raw_input = input.data(),* raw_output = output.data();
 	
 	//do encryption
-	for(size_t i = 0; i < in_size; i += block_len)
+	for(size_t i = 0; i < buf_size; i += block_len)
 	{
 		crypto_ptr->cipher(IV, raw_output + i);
 		
-		size_t real_size = (in_size - i > block_len)? block_len : in_size - i;
-
-		for(size_t j = 0; j < real_size; j++)
+		for(size_t j = 0; j < block_len; j++)
 			raw_output[i + j] ^= raw_input[i + j];
 
-		std::memcpy(IV, raw_output + i, real_size);
+		std::memcpy(IV, raw_output + i, block_len);
 	}
+
+	//erase trash value
+	output.resize(in_size);
 
 	//set IV in front of output
 	if(isFirst)
@@ -104,7 +107,7 @@ void CFB::decrypt_mode(
 
 	std::size_t in_size = input.size();
 
-	if(in_size == 0 || (in_size <= block_len && isFirst))
+	if(in_size == 0 || (in_size < block_len && isFirst))
 		throw std::invalid_argument("invalid vector input");
 
 	//set initialize vector
@@ -118,28 +121,34 @@ void CFB::decrypt_mode(
 
 		in_size -= block_len;
 
+		if(in_size == 0){
+			output.clear();
+			return;
+		}
+
 		isFirst = false;
 	}
 
-	if(output.size() != in_size + (in_size - (in_size % block_len)))
-		output.resize(in_size + (in_size - (in_size % block_len)));
+	std::size_t buf_size = (in_size + block_len - 1) / block_len * block_len;
+
+	if(output.size() != buf_size)
+		output.resize(buf_size);
 
 	uint8_t* raw_input = input.data(),
 		* raw_output = output.data();
 	
 	//do decryption
-	for(size_t i = 0; i < in_size; i += block_len)
+	for(size_t i = 0; i < buf_size; i += block_len)
 	{
 		crypto_ptr->cipher(IV, raw_output + i);
 		
-		size_t real_size = (in_size - i > block_len)? block_len : in_size - i;
-
-		for(size_t j = 0; j < real_size; j++)
+		for(size_t j = 0; j < block_len; j++)
 			raw_output[i + j] ^= raw_input[i + j];
 
-		std::memcpy(IV, raw_input + i, real_size);
+		std::memcpy(IV, raw_input + i, block_len);
 	}
-
+	
+	output.resize(in_size);
 
 	if(eof)
 	{

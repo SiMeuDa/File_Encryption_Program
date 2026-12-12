@@ -153,7 +153,7 @@ void CTR::decrypt_mode(
 ){ 
 	std::size_t in_size = input.size();
 
-	if((in_size == 0) || (in_size <= block_len && isFirst))
+	if((in_size == 0) || (in_size < block_len && isFirst))
 		throw std::invalid_argument("invalid vector input");
 	
 	if(isFirst)
@@ -164,9 +164,14 @@ void CTR::decrypt_mode(
 
 		input.erase(input.begin(), input.begin() + block_len);
 		
-		isFirst = false;
-		
 		in_size -= block_len;
+
+		if(in_size == 0){
+			output.clear();
+			return;
+		}
+
+		isFirst = false;
 	}
 
 	if(output.size() != in_size + (in_size % block_len))

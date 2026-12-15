@@ -41,7 +41,9 @@ public:
 	enum class crypto_logic {
 		DES 		= 0,
 		Triple_DES 	= 1,
-		END		= 2
+		AES_128		= 2,
+		AES_192		= 3,
+		AES_256		= 4
 	};
 
 

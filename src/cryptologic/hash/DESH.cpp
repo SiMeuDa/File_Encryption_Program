@@ -26,7 +26,7 @@ void DESH::do_hash(std::vector<uint8_t> input, std::vector<uint8_t>& output, boo
 	}else{
 
 		//padding for hash function
-		if(input[input_sz - 1] & 0x01 != 0x01){
+		if((input[input_sz - 1] & 0x01) != 0x01){
 			for(std::size_t i = 0; i < 8; i++)
 				if(input[input_sz - 1] && (0x01 << i))
 					input[input_sz - 1] |= (0x01 << (i - 1));

@@ -151,7 +151,7 @@ void OFB::decrypt_mode(
 
 		std::size_t real_size = (in_size - i > block_len) ? block_len : in_size - i;
 
-		for(size_t j = 0; j < block_len; j++)
+		for(size_t j = 0; j < real_size; j++)
 			raw_output[i + j] ^= raw_input[i + j];
 	}
 

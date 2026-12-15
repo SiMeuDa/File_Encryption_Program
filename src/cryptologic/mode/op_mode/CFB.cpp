@@ -151,7 +151,7 @@ void CFB::decrypt_mode(
 		for(size_t j = 0; j < real_size; j++)
 			raw_output[i + j] ^= raw_input[i + j];
 
-		std::memcpy(IV, raw_input + i, block_len);
+		std::memcpy(IV, raw_input + i, real_size);
 	}
 	
 	output.resize(in_size);
